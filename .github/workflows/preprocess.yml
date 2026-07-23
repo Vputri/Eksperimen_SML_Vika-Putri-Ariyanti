@@ -1,0 +1,57 @@
+name: Preprocess Telco Dataset
+
+# Advanced Kriteria 1: menjalankan preprocessing otomatis setiap kali
+# trigger terpantik dan meng-commit dataset hasil olahan terbaru.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "telco_raw.csv"
+      - "preprocessing/automate_Vika-Putri-Ariyanti.py"
+      - ".github/workflows/preprocess.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preprocess:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.7
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.7"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas numpy scikit-learn joblib
+
+      - name: Run automated preprocessing
+        working-directory: preprocessing
+        run: |
+          python automate_Vika-Putri-Ariyanti.py \
+            --input ../telco_raw.csv \
+            --output telco_preprocessing
+
+      - name: Upload processed dataset artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telco_preprocessing
+          path: preprocessing/telco_preprocessing/
+
+      - name: Commit processed dataset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add preprocessing/telco_preprocessing/
+          if git diff --staged --quiet; then
+            echo "Tidak ada perubahan pada dataset hasil preprocessing."
+          else
+            git commit -m "ci: perbarui dataset hasil preprocessing [skip ci]"
+            git push
+          fi
